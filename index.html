@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>For Samikshya</title>
+<style>
+html,body{
+  margin:0; padding:0;
+  width:100%; height:100%;
+  overflow:hidden;
+  background:black;
+  font-family:sans-serif;
+}
+
+#container{
+  position:fixed;
+  top:50%; left:50%;
+  transform:translate(-50%,-50%);
+  text-align:center;
+  z-index:40;
+}
+
+#secretMessage p{
+  font-family:'Playfair Display',serif;
+  font-size:clamp(35px,11vw,60px);
+  color:#ffd700;
+  opacity:0;
+  transform:translateY(40px) scale(.9);
+  transition:all 1.5s ease;
+}
+
+#lightGlow{
+  position:fixed;
+  top:50%; left:50%;
+  transform:translate(-50%,-50%);
+  width:600px; height:300px;
+  background:radial-gradient(circle,#ffd70080,transparent 70%);
+  filter:blur(50px);
+  z-index:-1;
+}
+
+#unlockBtn{
+  position:fixed; top:50%; left:50%;
+  transform:translate(-50%,-50%);
+  z-index:100;
+  background:black; color:#ffd700;
+  border:1px solid #ffd700; padding:12px 20px;
+  font-size:18px; border-radius:8px; cursor:pointer;
+}
+
+.heart{
+  position:fixed;
+  pointer-events:none;
+  will-change:transform;
+  font-size:24px;
+}
+
+.lensflare{
+  position:fixed;
+  width:200px; height:4px;
+  background:linear-gradient(90deg,transparent,#ffd700,transparent);
+  filter:blur(2px); z-index:80;
+}
+</style>
+</head>
+<body>
+
+<div id="container">
+  <div id="lightGlow"></div>
+  <div id="secretMessage">
+    <p id="line1">HAPPY VALENTINE'S DAY</p>
+    <p id="line2">♥️MIKSHU♥️</p>
+  </div>
+</div>
+
+<button id="unlockBtn">Only Tap If You Are Samikshya 🤭</button>
+<audio id="bgMusic" loop preload="auto">
+  <source src="co2.mp3" type="audio/mpeg">
+</audio>
+
+<script>
+// CONFIG
+const HEARTS = 100;
+const HEART_EMOJIS = ['💖','💗','💘','💝','💞','💓'];
+
+const unlockBtn = document.getElementById('unlockBtn');
+const audio = document.getElementById('bgMusic');
+const lines = [document.getElementById('line1'),document.getElementById('line2')];
+let hearts = [];
+
+// AUDIO ANALYZER
+let audioCtx, analyser, dataArray;
+let beat = 0;
+
+// --- Setup audio ---
+function setupAudio(){
+  audioCtx = new(window.AudioContext||window.webkitAudioContext)();
+  const src = audioCtx.createMediaElementSource(audio);
+  analyser = audioCtx.createAnalyser();
+  analyser.fftSize = 128;
+  dataArray = new Uint8Array(analyser.frequencyBinCount);
+  src.connect(analyser);
+  analyser.connect(audioCtx.destination);
+}
+
+function detectBeat(){
+  analyser.getByteFrequencyData(dataArray);
+  let sum=0;
+  for(let i=0;i<12;i++) sum+=dataArray[i];
+  beat=sum/12/255;
+}
+
+// --- Create background hearts ---
+function createHearts(){
+  for(let i=0;i<HEARTS;i++){
+    const h = document.createElement('div');
+    h.className='heart';
+    h.innerHTML = HEART_EMOJIS[Math.floor(Math.random()*HEART_EMOJIS.length)];
+    document.body.appendChild(h);
+
+    let depth,opacity,blur,z;
+    const r=Math.random();
+    if(r<0.5){depth=0.5; opacity=0.4; blur='blur(2px)'; z=5;}
+    else if(r<0.85){depth=1; opacity=0.7; blur='blur(0px)'; z=20;}
+    else{depth=1.8; opacity=1; blur='blur(0px)'; z=50;}
+
+    h.style.opacity=opacity;
+    h.style.filter=blur;
+    h.style.zIndex=z;
+
+    hearts.push({
+      el:h,
+      x:Math.random()*window.innerWidth,
+      y:Math.random()*window.innerHeight,
+      depth,
+      vx:(Math.random()-0.5)*(1.5/depth),
+      vy:(Math.random()-0.5)*(1.5/depth)
+    });
+  }
+}
+
+// --- Heartbeat burst ---
+function heartBurst(){
+  const cx = window.innerWidth/2;
+  const cy = window.innerHeight/2;
+  for(let i=0;i<6;i++){
+    const h=document.createElement('div');
+    h.className='heart';
+    h.innerHTML=HEART_EMOJIS[Math.floor(Math.random()*HEART_EMOJIS.length)];
+    document.body.appendChild(h);
+
+    const angle = Math.random()*Math.PI*2;
+    const speed = 4 + Math.random()*3;
+    const scale = 0.5 + Math.random()*0.5;
+    let x=cx, y=cy, opacity=1;
+
+    function animateHeart(){
+      x += Math.cos(angle)*speed;
+      y += Math.sin(angle)*speed;
+      opacity -= 0.02;
+      h.style.transform=`translate(${x}px,${y}px) scale(${scale})`;
+      h.style.opacity=opacity;
+      if(opacity>0) requestAnimationFrame(animateHeart);
+      else h.remove();
+    }
+    animateHeart();
+  }
+}
+
+// --- Animate loop ---
+let lastBurst=0;
+let pan=0;
+function animate(){
+  requestAnimationFrame(animate);
+  detectBeat();
+
+  pan+=0.0015;
+  const camX=Math.sin(pan)*12 + (Math.random()-0.5)*beat*10;
+  const camY=Math.cos(pan)*6 + (Math.random()-0.5)*beat*5;
+  const centerX=window.innerWidth/2;
+  const centerY=window.innerHeight/2;
+
+  hearts.forEach(h=>{
+    h.x += h.vx*(beat>0.6?1.5:1);
+    h.y += h.vy*(beat>0.6?1.5:1);
+
+    if(h.x<0){ h.x=0; h.vx=Math.abs(h.vx)*(0.8+Math.random()*0.4);}
+    if(h.x>window.innerWidth){ h.x=window.innerWidth; h.vx=-Math.abs(h.vx)*(0.8+Math.random()*0.4);}
+    if(h.y<0){ h.y=0; h.vy=Math.abs(h.vy)*(0.8+Math.random()*0.4);}
+    if(h.y>window.innerHeight){ h.y=window.innerHeight; h.vy=-Math.abs(h.vy)*(0.8+Math.random()*0.4);}
+
+    h.el.style.transform=`translate(${h.x - centerX + camX*0.5 + centerX}px, ${h.y - centerY + camY*0.5 + centerY}px) scale(${h.depth*(1+beat*0.8)})`;
+  });
+
+  lines.forEach(l=>{
+    l.style.transform=`translateY(0px) scale(${1+beat*0.3})`;
+  });
+
+  // heartbeat burst on strong beats
+  if(beat>0.6 && Date.now()-lastBurst>600){
+    heartBurst();
+    lastBurst = Date.now();
+  }
+}
+
+// --- Start cinematic ---
+unlockBtn.onclick=async()=>{
+  unlockBtn.style.display='none';
+  setupAudio();
+  await audioCtx.resume();
+  audio.volume=0;
+  audio.play();
+
+  let v=0;
+  const f=setInterval(()=>{ v+=0.02; audio.volume=Math.min(v,1); if(v>=1) clearInterval(f); },100);
+
+  lines.forEach((l,i)=>{ setTimeout(()=>{ l.style.opacity=1; l.style.transform='translateY(0px) scale(1)'; }, i*1200); });
+
+  createHearts();
+  animate();
+};
+
+// --- Resize ---
+window.addEventListener('resize',()=>{
+  hearts.forEach(h=>{
+    h.x=Math.min(h.x,window.innerWidth);
+    h.y=Math.min(h.y,window.innerHeight);
+  });
+});
+</script>
+
+</body>
+</html>
